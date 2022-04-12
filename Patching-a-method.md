@@ -66,3 +66,67 @@ public static bool Prefix(SignalPing __instance, Collider collider)
 >Please look at the list of injections you can take from the actual method in the [Harmony documentation](https://harmony.pardeike.net/articles/patching-injections.html).<br>
 In my case, I'll be using the ``__instance`` one which refers to the instance of the ``SignalPing`` class in which this method was called. I'll also use the base method's parameter ``Collider other`` (which is optional) because I need it
 7. As I want to be able to cancel the method's execution (it depends on the situation), I need to make ``Prefix()`` return a bool. If I return true, it means the actual method will happen, but if I return false, the actual method won't happen.
+> This is what the actual method looks like btw
+```c#
+public void OnTriggerEnter(Collider other)
+{
+    if (this.disableOnEnter && other.gameObject.Equals(Player.main.gameObject))
+    {
+        this.pingInstance.SetVisible(false);
+    }
+}
+```
+My goal is to add some code inside the if condition to make it look like this
+```c#
+public void OnTriggerEnter(Collider other)
+{
+    if (this.disableOnEnter && other.gameObject.Equals(Player.main.gameObject))
+    {
+        // In the case the ping instance was still visible, we want to acknowledge it's "removal"
+        if (__instance.pingInstance.visible)
+        {
+            // DO SOMETHING
+        }
+        this.pingInstance.SetVisible(false);
+    }
+}
+```
+>Usually, we would use a transpiler for that, which lets you insert code at a precise place in the method but it also is usually a pain to make so I'll go with the prefix to keep readability and because this method is kinda small :)
+8. In this particular case, because I need the exact same conditions as in the original method, I'll just return false at the end of the executed code (inside the if statement) so that it doesn't execute twice.
+But for now, I'll just let the method like this because it will be useful in another guide.
+
+This is what the final class looks like
+```c#
+using System.Reflection;
+using HarmonyLib;
+using NitroxModel.Helper;
+using UnityEngine;
+
+namespace NitroxPatcher.Patches.Dynamic;
+
+public class SignalPing_OnTriggerEnter_Patch : NitroxPatch, IDynamicPatch
+{
+    private static readonly MethodInfo TARGET_METHOD = Reflect.Method((SignalPing t) => t.OnTriggerEnter(default));
+
+    public static bool Prefix(SignalPing __instance, Collider other)
+    {
+        if (__instance.disableOnEnter && other.gameObject.Equals(Player.main.gameObject))
+        {
+            // In the case the ping instance was still visible, we want to acknowledge it's "removal"
+            if (__instance.pingInstance.visible)
+            {
+                Log.Debug("A Signal Ping was removed, now do something");
+            }
+            __instance.pingInstance.SetVisible(false);
+            return false;
+        }
+        return false;
+    }
+
+    public override void Patch(Harmony harmony)
+    {
+        PatchPrefix(harmony, TARGET_METHOD);
+    }
+}
+
+```

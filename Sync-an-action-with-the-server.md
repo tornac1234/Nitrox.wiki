@@ -44,4 +44,42 @@ public class SignalPingRemove : Packet
     }
 }
 ```
-> **An empty packet would look the same but without the field and its initialization. But in my case, I need one other information which is its `description key`**
+> **An empty packet would look the same but without the field and its initialization. But in my case, I need one other information which is its description key**
+
+Just like this, the packet is created and I can use it for both server and client.
+
+3. To send the packet from a Patch class, I can simply write:
+```c#
+// From a Patch class
+Resolve<IPacketSender>().Send(...packet...)
+
+// From any other place
+using NitroxModel.Core;
+...
+NitroxServiceLocator.LocateService<IPacketSender>().Send(...packet...);
+```
+
+In my case I'll input the packet I created earlier and fill it with the informations I have
+
+
+```c#
+Resolve<IPacketSender>().Send(new SignalPingRemove(__instance.descriptionKey));
+```
+
+4. Now that the client is sending this packet to the server, the latter must process it. To do so, create a new file under `NitroxServer/Communication/Packets/Processors` which you can name after the packet itself. In my case it will be `SignalPingRemoveProcessor`.
+This is what an empty server packet processor looks like:
+```c#
+using NitroxModel.Packets;
+using NitroxServer.Communication.Packets.Processors.Abstract;
+
+namespace NitroxServer.Communication.Packets.Processors;
+
+public class SignalPingRemoveProcessor : AuthenticatedPacketProcessor<SignalPingRemove>
+{
+    public override void Process(SignalPingRemove packet, Player player)
+    {
+
+    }
+}
+```
+>**The AuthenticatedPacketProcessor abstract class needs the generic type of the packet you created earlier. It will also be used in the `Process` method**
